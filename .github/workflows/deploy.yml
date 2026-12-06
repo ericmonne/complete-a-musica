@@ -36,6 +36,8 @@ jobs:
         run: npm ci
 
       - name: Build Web bundle
+        env:
+          VITE_CLOUDFLARE_ANALYTICS_TOKEN: ${{ vars.VITE_CLOUDFLARE_ANALYTICS_TOKEN || secrets.VITE_CLOUDFLARE_ANALYTICS_TOKEN }}
         run: npm run build
 
       - name: Upload GitHub Pages artifact

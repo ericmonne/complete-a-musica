@@ -14,6 +14,8 @@ export function LyricsBoard({
   lastRevealedIds,
   gameStatus,
 }: LyricsBoardProps) {
+  const hasAutoRevealed = revealState.includes('auto_revealed');
+
   return (
     <section className="lyrics-board" aria-label="Letra da música">
       {gameStatus === 'gave_up' && (
@@ -23,6 +25,17 @@ export function LyricsBoard({
           </span>
           <span className="legend-item">
             <span className="legend-swatch swatch-missed" /> Palavras reveladas ao desistir
+          </span>
+        </div>
+      )}
+
+      {gameStatus === 'won' && hasAutoRevealed && (
+        <div className="lyrics-legend">
+          <span className="legend-item">
+            <span className="legend-swatch swatch-player" /> Palavras descobertas por você
+          </span>
+          <span className="legend-item">
+            <span className="legend-swatch swatch-remaining" /> Restante da letra revelado após acerto
           </span>
         </div>
       )}
@@ -80,6 +93,17 @@ export function LyricsBoard({
                           <span
                             key={`slot-${lineIdx}-${tokenIdx}-${itemIdx}`}
                             className="word-slot revealed-missed"
+                          >
+                            {item.text}
+                          </span>
+                        );
+                      }
+
+                      if (status === 'auto_revealed') {
+                        return (
+                          <span
+                            key={`slot-${lineIdx}-${tokenIdx}-${itemIdx}`}
+                            className="word-slot revealed-remaining"
                           >
                             {item.text}
                           </span>

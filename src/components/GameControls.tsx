@@ -1,25 +1,37 @@
-import { RefObject, useEffect, useState } from 'react';
-import { GameStatus } from '../types/game';
+import { FormEvent, RefObject, useEffect, useState } from 'react';
+import { GameMode, GameStatus } from '../types/game';
 
 interface GameControlsProps {
   inputValue: string;
   inputRef: RefObject<HTMLInputElement>;
+  gameMode: GameMode;
   gameStatus: GameStatus;
   revealedCount: number;
   totalCount: number;
   lastMatchCount: number;
+  currentGuessScore: number;
+  titleGuessValue: string;
+  titleGuessFeedback: string | null;
   onInputChange: (value: string) => void;
+  onTitleGuessChange: (value: string) => void;
+  onTitleGuessSubmit: () => void;
   onGiveUp: () => void;
 }
 
 export function GameControls({
   inputValue,
   inputRef,
+  gameMode,
   gameStatus,
   revealedCount,
   totalCount,
   lastMatchCount,
+  currentGuessScore,
+  titleGuessValue,
+  titleGuessFeedback,
   onInputChange,
+  onTitleGuessChange,
+  onTitleGuessSubmit,
   onGiveUp,
 }: GameControlsProps) {
   const [confirmingGiveUp, setConfirmingGiveUp] = useState(false);
@@ -38,6 +50,13 @@ export function GameControls({
 
   const progressPct = totalCount > 0 ? Math.round((revealedCount / totalCount) * 100) : 0;
   const isPlaying = gameStatus === 'playing';
+  const isGuessMode = gameMode === 'guess';
+
+  const handleTitleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!isPlaying || !titleGuessValue.trim()) return;
+    onTitleGuessSubmit();
+  };
 
   return (
     <section className="controls-sticky" aria-label="Controles do jogo">
@@ -87,6 +106,11 @@ export function GameControls({
           >
             <div className="progress-fill" style={{ width: `${progressPct}%` }} />
           </div>
+          {isGuessMode && isPlaying && (
+            <span className="live-score-pill" aria-live="polite">
+              Pontuação atual: <strong>{currentGuessScore}</strong> pts
+            </span>
+          )}
         </div>
 
         {isPlaying && (
@@ -123,6 +147,40 @@ export function GameControls({
           </div>
         )}
       </div>
+
+      {isGuessMode && isPlaying && (
+        <div className="title-guess-section">
+          <form className="title-guess-form" onSubmit={handleTitleSubmit}>
+            <label htmlFor="title-guess-input" className="title-guess-label">
+              Adivinhe o nome da música
+            </label>
+            <div className="title-guess-controls">
+              <input
+                id="title-guess-input"
+                type="text"
+                className="title-guess-input"
+                value={titleGuessValue}
+                onChange={(e) => onTitleGuessChange(e.target.value)}
+                placeholder="Já sabe qual é? Digite o nome da música..."
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <button
+                type="submit"
+                className="btn btn-guess"
+                disabled={!titleGuessValue.trim()}
+              >
+                Adivinhar Música
+              </button>
+            </div>
+          </form>
+          {titleGuessFeedback && (
+            <p className="title-guess-feedback" role="status" aria-live="polite">
+              {titleGuessFeedback}
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

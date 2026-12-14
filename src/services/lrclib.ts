@@ -1,4 +1,5 @@
 import { filterCatalogTracks } from '../engine/catalogFilter';
+import { cleanArtistName, cleanSongTitle } from '../engine/guessGame';
 import { cleanLyrics } from '../engine/lyricsCleaner';
 import { canonicalSongKey, normalizeWord } from '../engine/normalize';
 import {
@@ -344,10 +345,13 @@ async function queryLrclibSeed(seed: SeedTrack): Promise<SongData | null> {
     return null;
   }
 
+  const rawArtist = bestRecord.artistName?.trim() || seed.artist;
+  const rawTitle = bestRecord.trackName?.trim() || seed.track;
+
   return {
     id: `lrclib-${bestRecord.id ?? seedKey(seed)}`,
-    title: bestRecord.trackName?.trim() || seed.track,
-    artist: bestRecord.artistName?.trim() || seed.artist,
+    title: cleanSongTitle(rawTitle, `${rawArtist}, ${seed.artist}`),
+    artist: cleanArtistName(rawArtist),
     album: bestRecord.albumName?.trim() || undefined,
     lang: seed.lang,
     lyrics: cleanedLyrics,
@@ -494,9 +498,9 @@ export async function fetchRandomSongByArtist(
   >();
 
   for (const record of refinedRecords) {
-    const title = record.trackName?.trim() ?? '';
-    const artist = record.artistName?.trim() ?? trimmedQuery;
-    if (!title) continue;
+    const rawTitle = record.trackName?.trim() ?? '';
+    const rawArtist = record.artistName?.trim() || trimmedQuery;
+    if (!rawTitle) continue;
 
     const cleanedLyrics = cleanLyrics(record.plainLyrics, record.syncedLyrics);
     const wordCount = countLyricsWords(cleanedLyrics);
@@ -504,6 +508,8 @@ export async function fetchRandomSongByArtist(
       continue;
     }
 
+    const artist = cleanArtistName(rawArtist);
+    const title = cleanSongTitle(rawTitle, `${rawArtist}, ${trimmedQuery}`);
     const canonicalKey = canonicalSongKey(artist, title);
     const score = scoreBaseRecord(record, cleanedLyrics);
     const song: SongData = {

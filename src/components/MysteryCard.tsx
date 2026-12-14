@@ -1,7 +1,8 @@
-import { GameStatus, SongData } from '../types/game';
+import { GameMode, GameStatus, SongData } from '../types/game';
 
 interface MysteryCardProps {
   song: SongData | null;
+  gameMode: GameMode;
   gameStatus: GameStatus;
   hintUsed: boolean;
   onRequestHint: () => void;
@@ -9,6 +10,7 @@ interface MysteryCardProps {
 
 export function MysteryCard({
   song,
+  gameMode,
   gameStatus,
   hintUsed,
   onRequestHint,
@@ -53,12 +55,18 @@ export function MysteryCard({
             className="btn btn-hint"
             onClick={onRequestHint}
           >
-            Pedir Dica (Revelar Artista)
+            {gameMode === 'guess'
+              ? 'Pedir Dica — Revelar Artista (-15% pts)'
+              : 'Pedir Dica (Revelar Artista)'}
           </button>
         )}
 
         {!isArtistMode && gameStatus === 'playing' && hintUsed && (
-          <span className="hint-used-badge">Dica usada: Artista revelado</span>
+          <span className="hint-used-badge">
+            {gameMode === 'guess'
+              ? 'Dica usada: Artista revelado (-15% pts)'
+              : 'Dica usada: Artista revelado'}
+          </span>
         )}
       </div>
     </section>

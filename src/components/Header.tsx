@@ -4,15 +4,17 @@ import {
   DEFAULT_FILTER_TAGS,
   FILTER_GROUPS,
 } from '../engine/catalogFilter';
-import { FilterTag, ThemeMode } from '../types/game';
+import { FilterTag, GameMode, ThemeMode } from '../types/game';
 
 interface HeaderProps {
+  gameMode: GameMode;
   selectedTags: FilterTag[];
   hasPendingFilterChanges: boolean;
   matchingSongCount: number | null;
   activeArtist: string | null;
   theme: ThemeMode;
   isLoading: boolean;
+  onChangeGameMode: (mode: GameMode) => void;
   onToggleTag: (tag: FilterTag) => void;
   onSelectAll: () => void;
   onResetDefaultFilters: () => void;
@@ -24,12 +26,14 @@ interface HeaderProps {
 }
 
 export function Header({
+  gameMode,
   selectedTags,
   hasPendingFilterChanges,
   matchingSongCount,
   activeArtist,
   theme,
   isLoading,
+  onChangeGameMode,
   onToggleTag,
   onSelectAll,
   onResetDefaultFilters,
@@ -61,7 +65,9 @@ export function Header({
           <div>
             <h1 className="brand-title">Complete a Música</h1>
             <p className="brand-subtitle">
-              Adivinhe a letra palavra por palavra — sem saber qual é a música!
+              {gameMode === 'guess'
+                ? 'Descubra palavras da letra e acerte o nome da música com o menor % possível!'
+                : 'Adivinhe a letra palavra por palavra — sem saber qual é a música!'}
             </p>
           </div>
         </div>
@@ -90,6 +96,28 @@ export function Header({
             }
           >
             {theme === 'dark' ? '☀️ Modo Claro' : '🌙 Modo Escuro'}
+          </button>
+        </div>
+      </div>
+
+      <div className="mode-switcher-bar">
+        <span className="filter-group-label">Modo de jogo:</span>
+        <div className="mode-switcher" role="group" aria-label="Modo de jogo">
+          <button
+            type="button"
+            className={`mode-pill${gameMode === 'complete' ? ' active' : ''}`}
+            onClick={() => onChangeGameMode('complete')}
+            aria-pressed={gameMode === 'complete'}
+          >
+            Complete a Letra
+          </button>
+          <button
+            type="button"
+            className={`mode-pill${gameMode === 'guess' ? ' active' : ''}`}
+            onClick={() => onChangeGameMode('guess')}
+            aria-pressed={gameMode === 'guess'}
+          >
+            Adivinhe a Música
           </button>
         </div>
       </div>

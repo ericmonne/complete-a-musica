@@ -10,6 +10,7 @@ import {
   filterCatalogTracks,
   toggleFilterTag,
 } from './engine/catalogFilter';
+import { calculateGuessScore, isSongTitleMatch } from './engine/guessGame';
 import { normalizeWord } from './engine/normalize';
 import { parseLyrics } from './engine/tokenizer';
 import {
@@ -21,15 +22,30 @@ import {
 } from './services/lrclib';
 import {
   FilterTag,
+  GameMode,
   GameStatus,
   ParsedLyrics,
   RevealSource,
   SeedTrack,
   SongData,
   ThemeMode,
+  WinReason,
 } from './types/game';
 
 const THEME_STORAGE_KEY = 'complete-musica-theme';
+const MODE_STORAGE_KEY = 'complete-musica-mode';
+
+function getInitialGameMode(): GameMode {
+  try {
+    const saved = localStorage.getItem(MODE_STORAGE_KEY);
+    if (saved === 'complete' || saved === 'guess') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'complete';
+}
 
 function getInitialTheme(): ThemeMode {
   try {
@@ -53,6 +69,7 @@ function getInitialTheme(): ThemeMode {
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [gameMode, setGameMode] = useState<GameMode>(getInitialGameMode);
   const [selectedTags, setSelectedTags] = useState<FilterTag[]>(() => [
     ...DEFAULT_FILTER_TAGS,
   ]);
@@ -70,6 +87,9 @@ export function App() {
   const [isSearchingArtist, setIsSearchingArtist] = useState(false);
   const [hintUsed, setHintUsed] = useState(false);
   const [inputValue, setInputValue] = useState('');
+  const [titleGuessValue, setTitleGuessValue] = useState('');
+  const [titleGuessFeedback, setTitleGuessFeedback] = useState<string | null>(null);
+  const [winReason, setWinReason] = useState<WinReason | null>(null);
   const [lastRevealedIds, setLastRevealedIds] = useState<Set<number>>(new Set());
   const [lastMatchCount, setLastMatchCount] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -88,6 +108,14 @@ export function App() {
       // Ignore storage errors
     }
   }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MODE_STORAGE_KEY, gameMode);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [gameMode]);
 
   useEffect(() => {
     if ((gameStatus === 'won' || gameStatus === 'gave_up') && song) {
@@ -129,6 +157,9 @@ export function App() {
     setRevealState(new Array<RevealSource>(parsed.segments.length).fill('hidden'));
     setHintUsed(false);
     setInputValue('');
+    setTitleGuessValue('');
+    setTitleGuessFeedback(null);
+    setWinReason(null);
     setLastRevealedIds(new Set());
     setLastMatchCount(0);
     setGameStatus('playing');
@@ -246,6 +277,11 @@ export function App() {
 
   const totalCount = parsedLyrics?.segments.length ?? 0;
 
+  const currentGuessScore = useMemo(
+    () => calculateGuessScore(playerFoundCount, totalCount, hintUsed),
+    [playerFoundCount, totalCount, hintUsed]
+  );
+
   const matchingSongCount = useMemo(() => {
     if (!catalogMeta) return null;
     return filterCatalogTracks(catalogMeta, selectedTags).length;
@@ -309,6 +345,46 @@ export function App() {
     );
     setGameStatus('gave_up');
     setInputValue('');
+    setTitleGuessFeedback(null);
+  };
+
+  const handleChangeGameMode = (mode: GameMode) => {
+    setGameMode(mode);
+    setTitleGuessFeedback(null);
+  };
+
+  const handleTitleGuessChange = (value: string) => {
+    setTitleGuessValue(value);
+    if (titleGuessFeedback) {
+      setTitleGuessFeedback(null);
+    }
+  };
+
+  const handleTitleGuessSubmit = () => {
+    if (gameStatus !== 'playing' || !song) {
+      return;
+    }
+
+    const trimmed = titleGuessValue.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    if (isSongTitleMatch(trimmed, song.title, song.artist)) {
+      setRevealState((prev) =>
+        prev.map((status) => (status === 'hidden' ? 'auto_revealed' : status))
+      );
+      setWinReason('guessed_title');
+      setGameStatus('won');
+      setTitleGuessValue('');
+      setTitleGuessFeedback(null);
+      setInputValue('');
+      return;
+    }
+
+    setTitleGuessFeedback(
+      `"${trimmed}" não é o nome desta música. Continue revelando palavras!`
+    );
   };
 
   const handleInputChange = (rawValue: string) => {
@@ -333,6 +409,7 @@ export function App() {
         setLastRevealedIds(new Set(newlyRevealedIds));
         setLastMatchCount(newlyRevealedIds.length);
         setInputValue('');
+        setTitleGuessFeedback(null);
 
         if (pulseTimerRef.current) {
           clearTimeout(pulseTimerRef.current);
@@ -342,6 +419,7 @@ export function App() {
         }, 800);
 
         if (nextRevealState.every((status) => status !== 'hidden')) {
+          setWinReason('completed_lyrics');
           setGameStatus('won');
         }
         return;
@@ -355,12 +433,14 @@ export function App() {
     <div className="app-shell">
       <div className="app-container">
         <Header
+          gameMode={gameMode}
           selectedTags={selectedTags}
           hasPendingFilterChanges={hasPendingFilterChanges}
           matchingSongCount={matchingSongCount}
           activeArtist={activeArtist}
           theme={theme}
           isLoading={gameStatus === 'loading' || isSearchingArtist}
+          onChangeGameMode={handleChangeGameMode}
           onToggleTag={handleToggleTag}
           onSelectAll={handleSelectAll}
           onResetDefaultFilters={handleResetDefaultFilters}
@@ -410,28 +490,38 @@ export function App() {
             <>
               <MysteryCard
                 song={song}
+                gameMode={gameMode}
                 gameStatus={gameStatus}
                 hintUsed={hintUsed}
                 onRequestHint={handleRequestHint}
               />
 
               <CompletionBanner
+                gameMode={gameMode}
                 gameStatus={gameStatus}
+                winReason={winReason}
                 song={song}
                 playerFoundCount={playerFoundCount}
                 totalCount={totalCount}
                 hintUsed={hintUsed}
+                guessScore={currentGuessScore}
                 onNewSong={handleNewSong}
               />
 
               <GameControls
                 inputValue={inputValue}
                 inputRef={inputRef}
+                gameMode={gameMode}
                 gameStatus={gameStatus}
                 revealedCount={playerFoundCount}
                 totalCount={totalCount}
                 lastMatchCount={lastMatchCount}
+                currentGuessScore={currentGuessScore.score}
+                titleGuessValue={titleGuessValue}
+                titleGuessFeedback={titleGuessFeedback}
                 onInputChange={handleInputChange}
+                onTitleGuessChange={handleTitleGuessChange}
+                onTitleGuessSubmit={handleTitleGuessSubmit}
                 onGiveUp={handleGiveUp}
               />
 

@@ -24,9 +24,21 @@ export type CategoryId = 'all' | FilterTag;
 
 export type ThemeMode = 'light' | 'dark';
 
-export type RevealSource = 'hidden' | 'player' | 'gave_up';
+export type GameMode = 'complete' | 'guess';
+
+export type RevealSource = 'hidden' | 'player' | 'gave_up' | 'auto_revealed';
+
+export type WinReason = 'completed_lyrics' | 'guessed_title';
 
 export type GameStatus = 'loading' | 'playing' | 'won' | 'gave_up' | 'error';
+
+export interface GuessScoreResult {
+  score: number;
+  baseScore: number;
+  revealedPercentage: number;
+  hintPenaltyApplied: boolean;
+  rankLabel: string;
+}
 
 export interface WordSegment {
   id: number;
